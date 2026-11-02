@@ -12,7 +12,6 @@ const DISPLAY_KEY = "tl_transform_display";
 
 export const LANGUAGE_OPTIONS = [
   "English",
-  "Telugu",
   "French",
   "Spanish",
   "German",
@@ -76,7 +75,7 @@ export function useLyricTransform({
     controllerRef.current?.abort();
     setTransformedLines(null);
     setStatus("idle");
-  }, [trackKey, kind, targetLanguage, lines]);
+  }, [trackKey, kind, targetLanguage]);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
@@ -124,7 +123,6 @@ export function useLyricTransform({
     })
       .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
       .then((data: { lines: string[] }) => {
-        if (controller.signal.aborted) return;
         setTransformedLines(data.lines);
         setStatus("success");
       })
