@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import LoginScreen from "./LoginScreen";
 import { usePlayback } from "@/hooks/usePlayback";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useArtTheme } from "@/hooks/useArtTheme";
@@ -33,10 +33,9 @@ export default function Player({
   initialPlayback?: PlaybackState | null;
   initialLyrics?: LyricsDoc | null;
 }) {
-  const router = useRouter();
   const { playback, anchor, status, outageMs, refresh } =
     usePlayback(initialPlayback);
-  const queue = useQueue(playback?.trackId);
+  const queue = useQueue(status === "ok" ? playback?.trackId : null);
   const playbackControls = usePlaybackControls({
     playback,
     onSuccess: refresh,
@@ -84,11 +83,6 @@ export default function Player({
   // Tap-to-beat calibration only makes sense against playing, synced lyrics.
   const canCalibrate =
     !!playback?.isPlaying && !!lyrics?.synced && lyrics.lines.length > 0;
-
-  // Session ended server-side → re-render the home route to show the login.
-  useEffect(() => {
-    if (status === "reauth") router.refresh();
-  }, [status, router]);
 
   // Dismiss any open explanation when the song changes.
   useEffect(() => {
@@ -144,6 +138,8 @@ export default function Player({
     }
     poke();
   }, [poke]);
+
+  if (status === "reauth") return <LoginScreen authError="session_expired" />;
 
   const reconnecting = status === "reconnecting" || status === "ratelimited";
   const showReconnectHint = reconnecting && outageMs > 4000;
@@ -317,9 +313,17 @@ function CenterContent({
   }
 
   if (!playback) {
+    if (status === "ratelimited" || status === "reconnecting") {
+      return (
+        <StatusCard
+          title={status === "ratelimited" ? "Spotify rate limit reached" : "Can’t reach Spotify"}
+          subtitle="We’ll retry automatically."
+        />
+      );
+    }
     return (
       <StatusCard
-        title={status === "reconnecting" ? "Connecting…" : "Loading…"}
+        title="Loading…"
         subtitle="Getting your playback from Spotify."
       />
     );

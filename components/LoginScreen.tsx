@@ -1,6 +1,7 @@
 import SpotifyMark from "./SpotifyMark";
 
 const ERROR_MESSAGES: Record<string, string> = {
+  session_expired: "Your Spotify session expired. Log in again to resume.",
   state_mismatch: "Login security check failed. Please try again.",
   missing_params: "Login didn't complete. Please try again.",
   exchange_failed:

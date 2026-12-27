@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readSession, writeSession } from "@/lib/session";
+import { clearSession, readSession, writeSession } from "@/lib/session";
 import {
   ensureFreshSession,
   fetchPlayback,
@@ -31,6 +31,8 @@ export async function GET() {
     // Proactive refresh at T-60s.
     let { session: fresh, changed } = await ensureFreshSession(session);
 
+    // Persist rotated tokens even if the subsequent player request fails.
+    if (changed) await writeSession(fresh);
     let playback;
     try {
       playback = await fetchPlayback(fresh.accessToken);
@@ -42,20 +44,19 @@ export async function GET() {
           expiresAt: 0, // force refresh
         });
         fresh = refreshed.session;
-        changed = true;
+        await writeSession(fresh);
         playback = await fetchPlayback(fresh.accessToken);
       } else {
         throw e;
       }
     }
 
-    if (changed) await writeSession(fresh);
-
     return NextResponse.json(playback, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (e) {
     if (e instanceof SpotifyAuthError) {
+      clearSession();
       return NextResponse.json({ error: "reauth_required" }, { status: 401 });
     }
     if (e instanceof SpotifyForbiddenError) {

@@ -74,6 +74,7 @@ export function usePlayback(
   const burstLeft = useRef(0);
   const failures = useRef(0);
   const outageStart = useRef<number | null>(null);
+  const inFlight = useRef<AbortController | null>(null);
   const stopped = useRef(false);
 
   const schedule = useCallback((delayMs: number, fn: () => void) => {
@@ -88,14 +89,20 @@ export function usePlayback(
       return;
     }
 
+    if (inFlight.current) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 18_000);
     let nextDelay = INTERVAL.steady;
 
     try {
       const res = await fetch("/api/playback", {
+        signal: controller.signal,
         cache: "no-store",
         headers: { Accept: "application/json" },
       });
 
+      if (inFlight.current !== controller) return;
       if (res.status === 401) {
         setStatus("reauth");
         stopped.current = true;
@@ -108,6 +115,7 @@ export function usePlayback(
       }
       if (res.status === 429) {
         const body = await res.json().catch(() => ({}));
+        if (inFlight.current !== controller) return;
         const retry = Number(body?.retryAfter ?? 5);
         setStatus("ratelimited");
         schedule(Math.max(1, retry) * 1000, poll);
@@ -116,6 +124,8 @@ export function usePlayback(
       if (!res.ok) throw new Error(`playback ${res.status}`);
 
       const data = (await res.json()) as PlaybackState;
+
+      if (inFlight.current !== controller) return;
 
       // Success: clear outage state.
       failures.current = 0;
@@ -165,6 +175,7 @@ export function usePlayback(
       }
       lastTrackId.current = data.trackId;
     } catch {
+      if (inFlight.current !== controller) return;
       // Transient network / 5xx → exponential backoff with jitter; keep last
       // lyrics on screen with a "reconnecting" hint (docs/10 #18).
       failures.current += 1;
@@ -176,6 +187,9 @@ export function usePlayback(
         2000 * Math.pow(2, Math.min(failures.current - 1, 4)),
       );
       nextDelay = base + Math.floor(((failures.current * 137) % 1000)); // light jitter
+    } finally {
+      clearTimeout(timeout);
+      if (inFlight.current === controller) inFlight.current = null;
     }
 
     schedule(nextDelay, poll);
@@ -195,6 +209,8 @@ export function usePlayback(
 
     return () => {
       stopped.current = true;
+      inFlight.current?.abort();
+      inFlight.current = null;
       if (timerRef.current) clearTimeout(timerRef.current);
       document.removeEventListener("visibilitychange", onVisible);
     };

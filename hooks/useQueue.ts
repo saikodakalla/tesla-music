@@ -37,6 +37,11 @@ export function useQueue(currentTrackId?: string | null): QueueTrack[] {
   const [tracks, setTracks] = useState<QueueTrack[]>([]);
 
   useEffect(() => {
+    // Wait for playback to refresh the session before requesting the queue.
+    if (!currentTrackId) {
+      setTracks([]);
+      return;
+    }
     const controller = new AbortController();
 
     const refresh = async () => {

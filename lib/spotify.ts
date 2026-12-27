@@ -97,6 +97,7 @@ export async function exchangeCodeForTokens(
     },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(5000),
   });
 
   if (!res.ok) {
@@ -136,11 +137,18 @@ export async function refreshAccessToken(
     },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(5000),
   });
 
   if (!res.ok) {
-    // 400/401 here means the refresh token is revoked/expired → re-login.
-    throw new SpotifyAuthError(`Refresh failed (${res.status})`);
+    if (res.status === 400 || res.status === 401) {
+      throw new SpotifyAuthError(`Refresh failed (${res.status})`);
+    }
+    if (res.status === 429) {
+      const retry = Number(res.headers.get("Retry-After") ?? "5");
+      throw new SpotifyRateLimitError(Number.isFinite(retry) ? retry : 5);
+    }
+    throw new Error(`Spotify token service error: ${res.status}`);
   }
 
   const json = (await res.json()) as SpotifyTokenResponse;
@@ -282,6 +290,7 @@ export async function fetchPlayback(accessToken: string): Promise<PlaybackState>
   const res = await fetch(PLAYER_URL, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(5000),
   });
 
   // 204 = nothing playing / no active device → idle (docs/06 §6.1).
@@ -360,6 +369,7 @@ export async function fetchQueue(accessToken: string): Promise<QueueTrack[]> {
   const res = await fetch(QUEUE_URL, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(5000),
   });
 
   if (res.status === 401) throw new SpotifyAuthError();
@@ -405,6 +415,7 @@ export async function sendPlaybackCommand(
     method,
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
+    signal: AbortSignal.timeout(5000),
   });
 
   if (res.status === 401) throw new SpotifyAuthError();
