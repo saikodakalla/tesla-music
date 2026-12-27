@@ -1,3 +1,4 @@
+import { approvePair } from "@/lib/pairing";
 import { NextRequest, NextResponse } from "next/server";
 import { exchangeCodeForTokens } from "@/lib/spotify";
 import {
@@ -43,6 +44,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    if (state.startsWith("pair.")) {
+      const approved = await approvePair(state.split(".")[1], code, redirectUri);
+      return redirectClearing(new URL(approved ? "/pair?sent=1" : "/pair", url.origin));
+    }
     // Replay the SAME redirect_uri sent to /authorize — Spotify requires an
     // exact match at the token exchange.
     const session = await exchangeCodeForTokens(code, verifier, redirectUri);

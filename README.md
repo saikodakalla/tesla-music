@@ -95,6 +95,10 @@ If a non-allow-listed account tries to log in, Spotify returns **403** and the a
 
 ---
 
+## Phone sign-in
+
+QR pairing uses the existing Spotify redirect URI and Vercel Runtime Cache. A code expires after five minutes. The display keeps its PKCE verifier in an HttpOnly cookie. The phone callback passes the single-use authorization code through the cache for up to a minute. Only the display exchanges it for tokens. For local tests, open two separate browser profiles on the same machine with one Next.js server. A phone cannot reach the development server through a loopback QR link.
+
 ## Deploy to a domain (Vercel)
 
 1. Push this repo to GitHub.
@@ -114,7 +118,7 @@ Using a custom domain? Add it in Vercel, then update both `SPOTIFY_REDIRECT_URI`
 
 1. Make sure your Tesla's Spotify account email is **added to the app's 5-user allow-list** (above).
 2. In the car (parked), open the Tesla browser and navigate to your deployed domain.
-3. Log in with Spotify once (the only keyboard moment — Spotify usually remembers consent afterward).
+3. Choose **Log in with QR code** and scan with your phone camera. Check the six digits on both screens before continuing with Spotify. The car signs in automatically. You can also use **Log in with Spotify** directly on the display.
 4. Start playback in the **native Tesla Spotify app**. Switch back to the browser tab — lyrics track whatever's playing.
 5. Tap anywhere to reveal the top bar (dim, fullscreen, log out); it auto-hides again.
 
@@ -153,7 +157,7 @@ app/
   page.tsx                 # server component: session? → Player : LoginScreen
   layout.tsx, globals.css
   api/
-    auth/{login,callback,logout}/route.ts
+    auth/{login,callback,logout,pair}/route.ts
     playback/route.ts      # BFF proxy to /me/player (token stays server-side)
     lyrics/route.ts        # validated, cached lyrics fetch
 components/                # LoginScreen, Player, TopBar, LyricsView, PlainLyrics, StatusCard, SpotifyMark

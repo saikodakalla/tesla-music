@@ -7,6 +7,12 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async headers() {
+    return [{
+      source: "/pair",
+      headers: [{ key: "X-Frame-Options", value: "DENY" }],
+    }];
+  },
   poweredByHeader: false,
 };
 
